@@ -9,7 +9,6 @@ dark_mask = (im[:, :, 0] < dark_umbral) & (im[:, :, 1] < dark_umbral) & (im[:, :
 
 #Conectar pixeles cercanos
 def conectar_pixeles(mask, distance=5):
-    """Conectar píxeles cercanos de forma simple"""
     connected_mask = mask.copy()
     h, w = mask.shape
     #recorrer mascara

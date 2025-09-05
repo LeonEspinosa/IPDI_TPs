@@ -4,58 +4,9 @@ import matplotlib.pyplot as plt
 import funciones_interfaz as fi
 from PIL import Image
 
-def segmentar_ojos (lbl_imagen_modificada):
-    im = fi.imagen_original/255.
-
-    dark_umbral = 0.20
-    dark_mask = (im[:, :, 0] < dark_umbral) & (im[:, :, 1] < dark_umbral) & (im[:, :, 2] < dark_umbral)
-    connected_mask = conectar_pixeles(dark_mask, distance=5)
-    filtered_mask = marcar_ojos(connected_mask)
-
-    #Aplicar mascara
-    segmented_eyes = im.copy()
-    for i in range(3):
-        segmented_eyes[:, :, i] = im[:, :, i] * filtered_mask
-    
-    
-    #Mostrar resultados
-    plt.figure(figsize=(15, 5))
-
-    plt.subplot(1, 3, 1)
-    plt.imshow(im)
-    plt.title('Imagen Original')
-    plt.axis('off')
-
-    plt.subplot(1, 3, 2)
-    plt.imshow(filtered_mask, cmap='gray')
-    plt.title('Máscara con los 2 Objetos Más Grandes')
-    plt.axis('off')
-
-    plt.subplot(1, 3, 3)
-    plt.imshow(segmented_eyes)
-    plt.title('Ojos Segmentados')
-    plt.axis('off')
-
-    plt.tight_layout()
-    plt.show()
-    
-    """# Convertir a formato que mostrar_imagen puede recibir
-    segmented_eyes_uint8 = (segmented_eyes * 255).astype(np.uint8)
-    
-    # Crear imagen PIL desde el array numpy
-    img_pil = Image.fromarray(segmented_eyes_uint8)
-    
-    # Asegurarse de que la imagen tenga 3 canales (RGB)
-    if img_pil.mode != 'RGB':
-        img_pil = img_pil.convert('RGB')
-    
-    # Mostrar la imagen
-    #fi.mostrar_imagen(img_pil, lbl_imagen_modificada)"""
-
 
 #Conectar pixeles cercanos
 def conectar_pixeles(mask, distance=5):
-    """Conectar píxeles cercanos de forma simple"""
     connected_mask = mask.copy()
     h, w = mask.shape
     #recorrer mascara
@@ -106,25 +57,3 @@ def marcar_ojos(mask):
     #Mascara con los componentes grandes
     result_mask = np.isin(labeled, largest_labels)
     return result_mask
-
-
-"""# Mostrar resultados
-plt.figure(figsize=(15, 5))
-
-plt.subplot(1, 3, 1)
-plt.imshow(im)
-plt.title('Imagen Original')
-plt.axis('off')
-
-plt.subplot(1, 3, 2)
-plt.imshow(filtered_mask, cmap='gray')
-plt.title('Máscara con los 2 Objetos Más Grandes')
-plt.axis('off')
-
-plt.subplot(1, 3, 3)
-plt.imshow(segmented_eyes)
-plt.title('Ojos Segmentados')
-plt.axis('off')
-
-plt.tight_layout()
-plt.show()"""
