@@ -41,30 +41,23 @@ def yiq_a_rgb(yiq):
     rgb[:, :, 2] = yiq[:, :, 0] - 1.1070 * yiq[:, :, 1] + 1.7046 * yiq[:, :, 2]
     return rgb
 
-def graficar_pixeles(rgb_bytes, pixel_x, pixel_y):
-    """Grafica un píxel de la imagen."""
-    pixel_rgb = rgb_bytes[pixel_y, pixel_x]
-    print(f"Valor del píxel en ({pixel_x}, {pixel_y}): RGB = {pixel_rgb}")
-    plt.figure(figsize=(2, 2))
-    plt.imshow(np.array([[pixel_rgb]]))
-    plt.show()
-
 def graficar_rgb_yiq(img, yiq):
     """Grafica los canales YIQ y la imagen original."""
-    titles = ['Imagen Original', 'Imagen YIQ']
+    titles = ['Imagen Original', 'Y (Luminancia)', 'I (Crominancia)', 'Q (Color)']
     plt.figure(figsize=(8, 4))
-    plt.subplot(1, 2, 1)
-    plt.imshow(img,'gray',vmin=0, vmax=255)
+    plt.subplot(1, 4, 1)
+    plt.imshow(img,'gray')
     plt.title(titles[0])
     plt.axis('off')
-    plt.subplot(1, 2, 2)
-    plt.imshow(yiq,'gray',vmin=0, vmax=255)
-    plt.title(titles[1])
-    plt.axis('off')
+
+    for i in range(3):
+        plt.subplot(1, 4, i + 2)
+        plt.imshow(yiq[:, :, i], 'gray', vmin=np.min(yiq[:, :, i]), vmax=np.max(yiq[:, :, i]))
+        plt.title(titles[i + 1])
+        plt.axis('off')
     plt.show()
 
-
-ruta_imagen = "./boca.jpg"
+ruta_imagen = "./img/chelsea.png"
 img = cargar_imagen(ruta_imagen)
 print(img.shape, img.dtype)
 img = normalizar_imagen(img)
