@@ -3,26 +3,25 @@ from PIL import Image, ImageTk
 import numpy as np
 import Segmentar_ojos as ojs
 import app as conv
+import my_functions as mf
 
 
 class ImageManager:
     """Gestiona el estado de las imágenes y operaciones básicas"""
     
     def __init__(self):
-        self.imagen_original = None
-        self.imagen_modificada = None
-    
-    def set_original_image(self, image):
-        self.imagen_original = image
-    
-    def set_modified_image(self, image):
-        self.imagen_modificada = image
-    
-    def get_original_image(self):
-        return self.imagen_original
-    
-    def get_modified_image(self):
-        return self.imagen_modificada
+        self.original_image = None
+        self.modified_image = None
+        self.secondary_image = None
+
+    def set_original_image(self, img): self.original_image = img
+    def get_original_image(self): return self.original_image
+
+    def set_modified_image(self, img): self.modified_image = img
+    def get_modified_image(self): return self.modified_image
+
+    def set_secondary_image(self, img): self.secondary_image = img
+    def get_secondary_image(self): return self.secondary_image
     
     @staticmethod
     def normalizar_imagen(img):
@@ -32,12 +31,12 @@ class ImageManager:
     
     @staticmethod
     def pasar_a_pil(img):
-        """Convierte un array numpy a imagen PIL"""
-        imagen_array = (np.clip(img, 0, 1) * 255).astype(np.uint8)
-        return Image.fromarray(imagen_array)
+        """Convierte un array numpy a imagen PIL (0-255)"""
+        img_uint8 = np.clip(img, 0, 255).astype(np.uint8)
+        return Image.fromarray(img_uint8)
     
     @staticmethod
-    def mostrar_imagen(img, label_widget, tamaño=(800, 800)):
+    def mostrar_imagen(img, label_widget, tamaño=(700, 700)):
         """Muestra una imagen en un widget de label"""
         img_redimensionada = img.copy()
         img_redimensionada.thumbnail(tamaño, Image.Resampling.LANCZOS)
@@ -49,7 +48,7 @@ class ImageManager:
     def verificar_imagen(self, imagen=None):
         """Verifica si hay una imagen disponible"""
         if imagen is None:
-            imagen = self.imagen_original
+            imagen = self.original_image
         if imagen is None:
             messagebox.showwarning("Advertencia", "Primero abre una imagen.")
             return False
@@ -77,6 +76,18 @@ class FileHandler:
             self.image_manager.mostrar_imagen(imagen_original, lbl_imagen_original)
         except Exception as e:
             messagebox.showerror("Error", f"No se pudo abrir la imagen: {e}")
+            
+    def cargar_imagen_secundaria(self, lbl_imagen_secundaria):
+        """Carga la segunda imagen desde un diálogo"""
+        ruta = filedialog.askopenfilename(title="Seleccionar segunda imagen")
+        if not ruta:
+            return
+        try:
+            img = Image.open(ruta).convert("RGB")
+            self.image_manager.set_secondary_image(img)
+            self.image_manager.mostrar_imagen(img, lbl_imagen_secundaria)
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudo abrir la segunda imagen: {e}")
     
     def guardar_imagen(self):
         """Guarda la imagen modificada"""
@@ -134,17 +145,13 @@ class ImageProcessor:
         """Procesa la imagen para segmentar los ojos"""
         def segmentar_ojos(img):
             im = self.image_manager.normalizar_imagen(img)
-            
             dark_umbral = 0.20
             dark_mask = (im[:, :, 0] < dark_umbral) & (im[:, :, 1] < dark_umbral) & (im[:, :, 2] < dark_umbral)
-
             connected_mask = ojs.conectar_pixeles(dark_mask, distance=5)
             filtered_mask = ojs.marcar_ojos(connected_mask)
-
             segmented_eyes = im.copy()
             for i in range(3):
                 segmented_eyes[:, :, i] = im[:, :, i] * filtered_mask
-
             return self.image_manager.pasar_a_pil(segmented_eyes)
         
         self._procesar_imagen(segmentar_ojos, lbl_imagen_modificada)
@@ -164,104 +171,204 @@ class ColorSpaceProcessor:
         try:
             im = self.image_manager.normalizar_imagen(self.image_manager.get_original_image())
             resultado = procesamiento_func(im)
-            img_pil = self.image_manager.pasar_a_pil(resultado)
+            img_pil = self.image_manager.pasar_a_pil(resultado * 255.0)
             self.image_manager.set_modified_image(img_pil)
             self.image_manager.mostrar_imagen(img_pil, lbl_imagen_modificada)
         except Exception as e:
             messagebox.showerror("Error", f"Error al procesar la imagen: {e}")
     
     def mostrar_canales_yiq(self, label_widget, canales_seleccionados):
-        """Muestra los canales YIQ seleccionados"""
         def procesar_yiq(im):
             yiq = conv.rgb_a_yiq(im)
             yiq = conv.verificar_rangos_yiq(yiq)
-            
             normalizadores = {
                 "Y": lambda y: y,
                 "I": lambda i: (i + 0.5957) / (2 * 0.5957),
                 "Q": lambda q: (q + 0.5226) / (2 * 0.5226) 
             }
-            
             canales_activos = [c for c, sel in canales_seleccionados.items() if sel]
-            
             if not canales_activos:
                 return np.zeros(im.shape[:2])
-            
             if len(canales_activos) == 1:
-                canal = canales_activos[0]
-                canal_idx = ["Y", "I", "Q"].index(canal)
-                return normalizadores[canal](yiq[:, :, canal_idx])
-            
-            # Múltiples canales
+                canal_idx = ["Y", "I", "Q"].index(canales_activos[0])
+                return normalizadores[canales_activos[0]](yiq[:, :, canal_idx])
             imagen_compuesta = np.zeros(im.shape[:2])
             for canal in canales_activos:
                 canal_idx = ["Y", "I", "Q"].index(canal)
                 imagen_compuesta += normalizadores[canal](yiq[:, :, canal_idx])
-            
             return imagen_compuesta / len(canales_activos)
-        
         self._procesar_espacio_color(procesar_yiq, label_widget)
     
     def mostrar_canales_rgb(self, label_widget, canales_seleccionados):
-        """Muestra los canales RGB seleccionados"""
         def procesar_rgb(im):
             canales_activos = [c for c, sel in canales_seleccionados.items() if sel]
-            
             if not canales_activos:
                 return np.zeros(im.shape)
-            
             if len(canales_activos) == 1:
-                canal_idx = ["R", "G", "B"].index(canales_activos[0])
-                return im[:, :, canal_idx]
-            
-            # Múltiples canales
+                idx = ["R", "G", "B"].index(canales_activos[0])
+                return im[:, :, idx]
             imagen_compuesta = np.zeros_like(im)
             for canal in canales_activos:
-                canal_idx = ["R", "G", "B"].index(canal)
-                imagen_compuesta[:, :, canal_idx] = im[:, :, canal_idx]
-            
+                idx = ["R", "G", "B"].index(canal)
+                imagen_compuesta[:, :, idx] = im[:, :, idx]
             return imagen_compuesta
-        
         self._procesar_espacio_color(procesar_rgb, label_widget)
     
     def convertir_yiq_a_rgb(self, label_widget):
-        """Convierte una imagen de YIQ a RGB"""
         def convertir(im):
             yiq = conv.rgb_a_yiq(im)
             yiq = conv.verificar_rangos_yiq(yiq)
             return conv.yiq_a_rgb(yiq)
-        
         self._procesar_espacio_color(convertir, label_widget)
     
     def mostrar_yiq_en_rgb(self, label_widget, canales_seleccionados):
-        """Muestra los canales YIQ en formato RGB"""
         def procesar_yiq_rgb(im):
             yiq = conv.rgb_a_yiq(im)
             yiq = conv.verificar_rangos_yiq(yiq)
-            
             imagen_rgb = np.zeros(im.shape)
-            
-            if canales_seleccionados["Y"]:
+            if canales_seleccionados.get("Y", False):
                 imagen_rgb[:, :, 0] = yiq[:, :, 0]
-            if canales_seleccionados["I"]:
+            if canales_seleccionados.get("I", False):
                 imagen_rgb[:, :, 1] = (yiq[:, :, 1] + 0.5957) / (2 * 0.5957)
-            if canales_seleccionados["Q"]:
+            if canales_seleccionados.get("Q", False):
                 imagen_rgb[:, :, 2] = (yiq[:, :, 2] + 0.5226) / (2 * 0.5226)
-            
             return imagen_rgb
-        
         self._procesar_espacio_color(procesar_yiq_rgb, label_widget)
 
 
-# Instancias globales para compatibilidad
+# -------------------------------
+# Funciones de aritmética de píxeles
+# -------------------------------
+
+
+def _redimensionar_segunda_al_original(img1, img2):
+    """Redimensiona la segunda imagen al tamaño de la primera."""
+    if img1.size != img2.size:
+        img2 = img2.resize(img1.size, Image.Resampling.LANCZOS)
+    return img2
+
+def cuasi_suma_rgb_clamp(image_manager, lbl_resultado):
+    """Suma dos imágenes (RGB) y muestra el resultado"""
+    if not image_manager.get_original_image() or not image_manager.get_secondary_image():
+        messagebox.showwarning("Error", "Primero carga ambas imágenes.")
+        return
+
+    img1 = image_manager.get_original_image()
+    img2 = _redimensionar_segunda_al_original(img1, image_manager.get_secondary_image())
+
+    arr1 = np.array(img1)
+    arr2 = np.array(img2)
+    
+    resultado = mf.sum_rgb(arr1, arr2, method="mean")  # valores 0-255
+    if resultado.max() <= 1.0:
+        resultado = resultado * 255.0
+
+    img_pil = image_manager.pasar_a_pil(resultado)
+    image_manager.set_modified_image(img_pil)
+    image_manager.mostrar_imagen(img_pil, lbl_resultado)
+
+def cuasi_resta_rgb_clamp(image_manager, lbl_resultado):
+    """Resta dos imágenes (RGB) y muestra el resultado"""
+    if not image_manager.get_original_image() or not image_manager.get_secondary_image():
+        messagebox.showwarning("Error", "Primero carga ambas imágenes.")
+        return
+
+    img1 = image_manager.get_original_image()
+    img2 = _redimensionar_segunda_al_original(img1, image_manager.get_secondary_image())
+
+    arr1 = np.array(img1)
+    arr2 = np.array(img2)
+    
+    resultado = mf.diff_rgb(arr1, arr2, method="mean")
+    if resultado.max() <= 1.0:
+        resultado = resultado * 255.0
+
+    img_pil = image_manager.pasar_a_pil(resultado)
+    image_manager.set_modified_image(img_pil)
+    image_manager.mostrar_imagen(img_pil, lbl_resultado)
+
+
+def sum_yiq_clamp(image_manager, lbl_resultado):
+    """Suma dos imágenes (YIQ) y muestra el resultado"""
+    if not image_manager.get_original_image() or not image_manager.get_secondary_image():
+        messagebox.showwarning("Error", "Primero carga ambas imágenes.")
+        return
+
+    img1 = image_manager.get_original_image()
+    img2 = _redimensionar_segunda_al_original(img1, image_manager.get_secondary_image())
+
+    arr1 = np.array(img1)
+    arr2 = np.array(img2)
+    
+    resultado = mf.sum_yiq(arr1, arr2, method="mean")
+    if resultado.max() <= 1.0:
+        resultado = resultado * 255.0
+
+    img_pil = image_manager.pasar_a_pil(resultado)
+    image_manager.set_modified_image(img_pil)
+    image_manager.mostrar_imagen(img_pil, lbl_resultado)
+
+def if_lighter(image_manager, lbl_resultado):
+    """Selecciona el pixel más claro entre dos imágenes"""
+    if not image_manager.get_original_image() or not image_manager.get_secondary_image():
+        messagebox.showwarning("Error", "Primero carga ambas imágenes.")
+        return
+
+    img1 = image_manager.get_original_image()
+    img2 = _redimensionar_segunda_al_original(img1, image_manager.get_secondary_image())
+
+    arr1 = np.array(img1)
+    arr2 = np.array(img2)
+
+    resultado = mf.if_lighter(arr1, arr2)
+    if resultado.max() <= 1.0:
+        resultado = resultado * 255.0
+
+    img_pil = image_manager.pasar_a_pil(resultado)
+    image_manager.set_modified_image(img_pil)
+    image_manager.mostrar_imagen(img_pil, lbl_resultado)
+
+
+def if_darker(image_manager, lbl_resultado):
+    """Selecciona el pixel más oscuro entre dos imágenes"""
+    if not image_manager.get_original_image() or not image_manager.get_secondary_image():
+        messagebox.showwarning("Error", "Primero carga ambas imágenes.")
+        return
+
+    img1 = image_manager.get_original_image()
+    img2 = _redimensionar_segunda_al_original(img1, image_manager.get_secondary_image())
+
+    arr1 = np.array(img1)
+    arr2 = np.array(img2)
+
+    resultado = mf.if_darker(arr1, arr2)
+    if resultado.max() <= 1.0:
+        resultado = resultado * 255.0
+
+    img_pil = image_manager.pasar_a_pil(resultado)
+    image_manager.set_modified_image(img_pil)
+    image_manager.mostrar_imagen(img_pil, lbl_resultado)
+
+
+
+
+# -------------------------------
+# Instancias globales
+# -------------------------------
 image_manager = ImageManager()
 file_handler = FileHandler(image_manager)
 image_processor = ImageProcessor(image_manager)
 color_processor = ColorSpaceProcessor(image_manager)
 
-# Funciones de interfaz (mantienen la misma firma)
+
+# -------------------------------
+# Funciones de interfaz
+# -------------------------------
 def abrir_imagen(lbl_imagen_original):
     file_handler.abrir_imagen(lbl_imagen_original)
+
+def cargar_imagen_secundaria(lbl_imagen_secundaria):
+    file_handler.cargar_imagen_secundaria(lbl_imagen_secundaria)
 
 def guardar_imagen():
     file_handler.guardar_imagen()
