@@ -145,6 +145,124 @@ class MenuManager:
         func = self.opciones_aritmeticade_pixeles.get(opcion, lambda *args: None)
         func(fi.image_manager, lbl_resultado)
 
+# --------------------------------------
+# Gestión de Menú Convolución
+# --------------------------------------
+class ConvolutionMenu:
+    def __init__(self, parent_frame, lbl_modificada):
+        self.parent_frame = parent_frame
+        self.lbl_modificada = lbl_modificada
+        self.frame_opciones = ctk.CTkFrame(parent_frame)
+        
+        # Variables para opciones
+        self.var_tipo_filtro = ctk.StringVar(value="Pasabajos")
+        self.var_subtipo = ctk.StringVar(value="Plano")
+        self.var_param1 = ctk.StringVar(value="3") # Size o Param
+        self.var_param2 = ctk.StringVar(value="0.4") # Fc2
+        
+        self.crear_widgets()
+
+    def crear_widgets(self):
+        # Selector de Categoría
+        lbl_cat = ctk.CTkLabel(self.frame_opciones, text="Tipo de Filtro:")
+        lbl_cat.pack(pady=(5,0))
+        combo_cat = ctk.CTkOptionMenu(self.frame_opciones, 
+                                      values=["Pasabajos", "Bordes", "Frecuencia"],
+                                      variable=self.var_tipo_filtro,
+                                      command=self.actualizar_opciones)
+        combo_cat.pack(pady=5)
+        
+        # Selector de Subtipo
+        self.lbl_sub = ctk.CTkLabel(self.frame_opciones, text="Subtipo:")
+        self.lbl_sub.pack(pady=(5,0))
+        self.combo_sub = ctk.CTkOptionMenu(self.frame_opciones, 
+                                          variable=self.var_subtipo,
+                                          command=self.actualizar_subtipo)
+        self.combo_sub.pack(pady=5)
+        
+        # Parámetro 1 (Size, Orientación, Fc1)
+        self.lbl_p1 = ctk.CTkLabel(self.frame_opciones, text="Tamaño Kernel:")
+        self.lbl_p1.pack(pady=(5,0))
+        self.combo_p1 = ctk.CTkOptionMenu(self.frame_opciones, variable=self.var_param1)
+        self.combo_p1.pack(pady=5)
+        
+        # Parámetro 2 (Solo para Pasabanda)
+        self.frame_p2 = ctk.CTkFrame(self.frame_opciones, fg_color="transparent")
+        self.lbl_p2 = ctk.CTkLabel(self.frame_p2, text="Fc High:")
+        self.lbl_p2.pack(pady=(5,0))
+        self.entry_p2 = ctk.CTkEntry(self.frame_p2, textvariable=self.var_param2)
+        self.entry_p2.pack(pady=5)
+        
+        # Botón Aplicar
+        btn_aplicar = ctk.CTkButton(self.frame_opciones, text="Aplicar Filtro", 
+                                    command=self.aplicar_filtro)
+        btn_aplicar.pack(pady=10)
+        
+        self.actualizar_opciones("Pasabajos")
+
+    def actualizar_opciones(self, categoria):
+        self.frame_p2.pack_forget()
+        
+        if categoria == "Pasabajos":
+            self.combo_sub.configure(values=["Plano", "Bartlett", "Gaussiano"])
+            self.var_subtipo.set("Plano")
+            self.lbl_p1.configure(text="Tamaño Kernel:")
+            self.combo_p1.configure(values=["3", "5", "7", "9", "15"])
+            self.var_param1.set("3")
+            
+        elif categoria == "Bordes":
+            self.combo_sub.configure(values=["Laplaciano", "Sobel"])
+            self.var_subtipo.set("Laplaciano")
+            self.lbl_p1.configure(text="Variante/Orientación:")
+            self.combo_p1.configure(values=["v4", "v8"])
+            self.var_param1.set("v4")
+            
+        elif categoria == "Frecuencia":
+            self.combo_sub.configure(values=["Pasaaltos", "Pasabanda"])
+            self.var_subtipo.set("Pasaaltos")
+            self.lbl_p1.configure(text="Frecuencia Corte (Fc):")
+            self.combo_p1.configure(values=["0.1", "0.2", "0.3", "0.4"])
+            self.var_param1.set("0.2")
+    
+    def actualizar_subtipo(self, subtipo):
+        """Actualiza las opciones del parámetro 1 según el subtipo seleccionado"""
+        if subtipo == "Sobel":
+            self.lbl_p1.configure(text="Dirección:")
+            self.combo_p1.configure(values=["N", "S", "E", "W", "NE", "NW", "SE", "SW"])
+            self.var_param1.set("N")
+        elif subtipo == "Laplaciano":
+            self.lbl_p1.configure(text="Variante:")
+            self.combo_p1.configure(values=["v4", "v8"])
+            self.var_param1.set("v4")
+
+    def aplicar_filtro(self):
+        cat = self.var_tipo_filtro.get()
+        sub = self.var_subtipo.get()
+        p1 = self.var_param1.get()
+        
+        # Lógica específica para actualizar UI dinámica de Bordes/Frecuencia
+        # (Simplificación: Se asume que el usuario elige valores coherentes)
+        
+        if cat == "Pasabajos":
+            fi.aplicar_filtro_pasabajos(sub, p1, self.lbl_modificada)
+        elif cat == "Bordes":
+            # Si cambia a Sobel, las opciones de p1 deberían ser N, S, etc.
+            # Haremos un chequeo rápido aquí o en el command del combo_sub
+            if sub == "Sobel" and p1 in ["v4", "v8"]:
+                 # Ajuste rápido si quedó desactualizado
+                 p1 = "N" 
+            fi.aplicar_filtro_bordes(sub, p1, self.lbl_modificada)
+        elif cat == "Frecuencia":
+            p2 = self.var_param2.get()
+            fi.aplicar_filtro_frecuencia(sub, p1, p2, self.lbl_modificada)
+
+    def mostrar(self):
+        self.frame_opciones.pack(pady=10, fill="x")
+    
+    def ocultar(self):
+        self.frame_opciones.pack_forget()
+
+
 
 # --------------------------------------
 # Visualización de imágenes
@@ -190,6 +308,7 @@ class MainApplication:
         self.checkbox_manager = CheckboxManager()
         self.menu_manager = MenuManager(self.frame_menu, self.checkbox_manager)
         self.image_viewer = ImageViewer(self.ventana)
+        self.image_viewer = ImageViewer(self.ventana)
 
         self.crear_interfaz()
 
@@ -204,8 +323,21 @@ class MainApplication:
         # Menús
         self.menu_manager.crear_menu_imagen(self.lbl_imagen_original)
         self.menu_manager.crear_menu_opciones(self.lbl_imagen_modificada)
+        
+        # Menú Convolución
+        self.conv_menu = ConvolutionMenu(self.frame_menu, self.lbl_imagen_modificada)
+        btn_conv = ctk.CTkButton(self.frame_menu, text="Menú Convolución", 
+                                 command=self.toggle_conv_menu)
+        btn_conv.pack(pady=10, fill="x")
+        
         self.menu_manager.crear_boton_subir_segunda_imagen(self.lbl_imagen_secundaria)
         self.menu_manager.crear_menu_aritmetica(self.lbl_imagen_original, self.lbl_imagen_secundaria, self.lbl_imagen_modificada)
+
+    def toggle_conv_menu(self):
+        if self.conv_menu.frame_opciones.winfo_ismapped():
+            self.conv_menu.ocultar()
+        else:
+            self.conv_menu.mostrar()
 
         # Botón salir
         btn_salir = ctk.CTkButton(self.frame_menu, text="Salir", command=self.ventana.destroy)
