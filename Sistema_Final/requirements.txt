@@ -1,6 +1,8 @@
-Imageio
-Numpy 
-Matplotlib
+imageio
+numpy 
+matplotlib
 
 pillow
 customtkinter
+opencv-python
+scikit-image

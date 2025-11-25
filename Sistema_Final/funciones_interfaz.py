@@ -5,6 +5,9 @@ import Segmentar_ojos as ojs
 import app as conv
 import my_functions as mf
 import procesamiento_por_convolucion as ppc
+import Procesamiento_Morfologico as pm
+import Procesamiento_Segmentacion as pseg
+import cv2
 
 
 class ImageManager:
@@ -315,6 +318,149 @@ class ConvolutionProcessor:
              messagebox.showerror("Error", f"Error configurando filtro: {e}")
 
 
+class MorphologyProcessor:
+    """Procesa operaciones morfológicas en escala de grises"""
+    
+    def __init__(self, image_manager):
+        self.image_manager = image_manager
+        self.morphology = pm.GrayscaleMorphology()
+        
+    def _aplicar_operacion(self, operacion, kernel_size, label_widget):
+        if not self.image_manager.verificar_imagen():
+            return
+            
+        try:
+            # Obtener imagen original
+            img = self.image_manager.get_original_image()
+            # Convertir PIL a numpy array (OpenCV usa BGR)
+            img_array = np.array(img)
+            # Convertir RGB a BGR para OpenCV
+            img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
+            
+            # Aplicar operación morfológica
+            resultado = operacion(img_bgr, kernel_size)
+            
+            # Convertir de vuelta a RGB
+            resultado_rgb = cv2.cvtColor(resultado, cv2.COLOR_GRAY2RGB)
+            
+            img_pil = self.image_manager.pasar_a_pil(resultado_rgb)
+            self.image_manager.set_modified_image(img_pil)
+            self.image_manager.mostrar_imagen(img_pil, label_widget)
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Error en morfología: {e}")
+
+    def aplicar_erosion(self, kernel_size, label_widget):
+        self._aplicar_operacion(self.morphology.erode, kernel_size, label_widget)
+
+    def aplicar_dilatacion(self, kernel_size, label_widget):
+        self._aplicar_operacion(self.morphology.dilate, kernel_size, label_widget)
+
+    def aplicar_apertura(self, kernel_size, label_widget):
+        self._aplicar_operacion(self.morphology.opening, kernel_size, label_widget)
+
+    def aplicar_cierre(self, kernel_size, label_widget):
+        self._aplicar_operacion(self.morphology.closing, kernel_size, label_widget)
+
+    def aplicar_gradiente(self, kernel_size, label_widget):
+        self._aplicar_operacion(self.morphology.morphological_gradient, kernel_size, label_widget)
+
+    def aplicar_borde_externo(self, kernel_size, label_widget):
+        self._aplicar_operacion(self.morphology.external_boundary, kernel_size, label_widget)
+
+    def aplicar_borde_interno(self, kernel_size, label_widget):
+        self._aplicar_operacion(self.morphology.internal_boundary, kernel_size, label_widget)
+
+    def aplicar_mediana(self, kernel_size, label_widget):
+        # Mediana solo acepta int, no tupla
+        k = kernel_size if isinstance(kernel_size, int) else kernel_size[0]
+        self._aplicar_operacion(self.morphology.median_filter, k, label_widget)
+
+
+class SegmentationProcessor:
+    """Procesa operaciones de segmentación: binarización, bordes y magic wand"""
+    
+    def __init__(self, image_manager):
+        self.image_manager = image_manager
+        self.segmenter = pseg.AdvancedSegmentation()
+        
+    def _aplicar_segmentacion(self, operacion, label_widget):
+        if not self.image_manager.verificar_imagen():
+            return
+            
+        try:
+            # Obtener imagen original
+            img = self.image_manager.get_original_image()
+            # Convertir PIL a numpy array (OpenCV usa BGR)
+            img_array = np.array(img)
+            # Convertir RGB a BGR para OpenCV
+            img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
+            
+            # Aplicar operación de segmentación
+            resultado = operacion(img_bgr)
+            
+            # Convertir de vuelta a RGB si es necesario
+            if len(resultado.shape) == 2:  # Imagen en escala de grises
+                resultado_rgb = cv2.cvtColor(resultado, cv2.COLOR_GRAY2RGB)
+            else:
+                resultado_rgb = cv2.cvtColor(resultado, cv2.COLOR_BGR2RGB)
+            
+            img_pil = self.image_manager.pasar_a_pil(resultado_rgb)
+            self.image_manager.set_modified_image(img_pil)
+            self.image_manager.mostrar_imagen(img_pil, label_widget)
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Error en segmentación: {e}")
+    
+    # Métodos de binarización
+    def aplicar_binarizacion_50(self, label_widget):
+        self._aplicar_segmentacion(self.segmenter.threshold_median_50, label_widget)
+    
+    def aplicar_binarizacion_bimodal(self, label_widget):
+        self._aplicar_segmentacion(self.segmenter.threshold_two_modes, label_widget)
+    
+    def aplicar_binarizacion_otsu(self, label_widget):
+        self._aplicar_segmentacion(self.segmenter.threshold_otsu, label_widget)
+    
+    # Métodos de detección de bordes
+    def aplicar_bordes_laplaciano(self, label_widget):
+        self._aplicar_segmentacion(self.segmenter.edge_laplacian, label_widget)
+    
+    def aplicar_bordes_morfologico(self, kernel_size, label_widget):
+        operacion = lambda img: self.segmenter.edge_morphological(img, kernel_size)
+        self._aplicar_segmentacion(operacion, label_widget)
+    
+    def aplicar_marching_squares(self, label_widget):
+        self._aplicar_segmentacion(self.segmenter.edge_marching_squares, label_widget)
+    
+    # Magic Wand
+    def aplicar_magic_wand(self, seed_point, tolerance, label_widget):
+        if not self.image_manager.verificar_imagen():
+            return
+            
+        try:
+            img = self.image_manager.get_original_image()
+            img_array = np.array(img)
+            img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
+            
+            # Aplicar magic wand
+            mask = self.segmenter.magic_wand(img_bgr, seed_point, tolerance)
+            
+            # Crear imagen con la máscara aplicada
+            resultado = img_bgr.copy()
+            # Resaltar área seleccionada con color verde
+            resultado[mask > 0] = [0, 255, 0]
+            
+            resultado_rgb = cv2.cvtColor(resultado, cv2.COLOR_BGR2RGB)
+            img_pil = self.image_manager.pasar_a_pil(resultado_rgb)
+            self.image_manager.set_modified_image(img_pil)
+            self.image_manager.mostrar_imagen(img_pil, label_widget)
+            
+        except Exception as e:
+            messagebox.showerror("Error", f"Error en magic wand: {e}")
+
+
+
 # -------------------------------
 # Funciones de aritmética de píxeles
 # -------------------------------
@@ -439,6 +585,8 @@ file_handler = FileHandler(image_manager)
 image_processor = ImageProcessor(image_manager)
 color_processor = ColorSpaceProcessor(image_manager)
 convolution_processor = ConvolutionProcessor(image_manager)
+morphology_processor = MorphologyProcessor(image_manager)
+segmentation_processor = SegmentationProcessor(image_manager)
 
 
 # -------------------------------
@@ -492,3 +640,59 @@ def aplicar_filtro_bordes(tipo, param, lbl):
 
 def aplicar_filtro_frecuencia(tipo, fc1, fc2, lbl):
     convolution_processor.aplicar_frecuencia(tipo, fc1, fc2, lbl)
+
+# Wrappers para morfología
+def aplicar_morfologia(operacion, kernel_size, lbl):
+    ops = {
+        "Erosión": morphology_processor.aplicar_erosion,
+        "Dilatación": morphology_processor.aplicar_dilatacion,
+        "Apertura": morphology_processor.aplicar_apertura,
+        "Cierre": morphology_processor.aplicar_cierre,
+        "Gradiente Morfológico": morphology_processor.aplicar_gradiente,
+        "Borde Externo": morphology_processor.aplicar_borde_externo,
+        "Borde Interno": morphology_processor.aplicar_borde_interno,
+        "Mediana": morphology_processor.aplicar_mediana
+    }
+    func = ops.get(operacion)
+    if func:
+        func(kernel_size, lbl)
+
+def copiar_procesada_a_original():
+    """Copia la imagen modificada a la original para procesamiento secuencial"""
+    if image_manager.get_modified_image():
+        image_manager.set_original_image(image_manager.get_modified_image())
+        messagebox.showinfo("Éxito", "Imagen procesada copiada a original.")
+    else:
+        messagebox.showwarning("Advertencia", "No hay imagen procesada para copiar.")
+
+# Wrappers para segmentación
+def aplicar_segmentacion(operacion, param, lbl):
+    """Aplica operaciones de segmentación según el tipo"""
+    ops_binarizacion = {
+        "50% Threshold": segmentation_processor.aplicar_binarizacion_50,
+        "Bimodal": segmentation_processor.aplicar_binarizacion_bimodal,
+        "Otsu": segmentation_processor.aplicar_binarizacion_otsu
+    }
+    
+    ops_bordes = {
+        "Laplaciano": segmentation_processor.aplicar_bordes_laplaciano,
+        "Morfológico": lambda lbl: segmentation_processor.aplicar_bordes_morfologico(param, lbl),
+        "Marching Squares": segmentation_processor.aplicar_marching_squares
+    }
+    
+    # Intentar en binarización
+    func = ops_binarizacion.get(operacion)
+    if func:
+        func(lbl)
+        return
+    
+    # Intentar en bordes
+    func = ops_bordes.get(operacion)
+    if func:
+        func(lbl)
+        return
+
+def aplicar_magic_wand(seed_point, tolerance, lbl):
+    """Aplica la herramienta varita mágica"""
+    segmentation_processor.aplicar_magic_wand(seed_point, tolerance, lbl)
+
