@@ -2,7 +2,9 @@
 
 ## Descripción del Proyecto
 
-Este proyecto implementa un sistema completo de procesamiento digital de imágenes desarrollado en Python. La aplicación cuenta con una interfaz gráfica moderna que permite realizar diversas operaciones de procesamiento de imágenes, incluyendo manipulación de espacios cromáticos, operaciones aritméticas entre imágenes, filtros de convolución, operaciones morfológicas y técnicas de segmentación.
+ATENCION: El sistema funcional completo con interfaz grafica esta en la carpeta "Sistema_Final". ejecute "Interfaz.py" para iniciar el sistema. Las Carpetas T0* tienen solo las funciones de las tareas 0*.
+
+Este proyecto implementa un sistema completo de procesamiento digital de imágenes desarrollado en Python. La aplicación cuenta con una interfaz gráfica que permite realizar diversas operaciones de procesamiento de imágenes.
 
 ## Requisitos del Sistema
 
@@ -37,7 +39,7 @@ cd Sistema_Final
 
 ### Paso 3: Crear el Entorno Virtual
 
-Es altamente recomendable utilizar un entorno virtual para evitar conflictos con otras instalaciones de Python.
+Es recomendable utilizar un entorno virtual para evitar conflictos con otras instalaciones de Python.
 
 En Windows:
 ```bash
