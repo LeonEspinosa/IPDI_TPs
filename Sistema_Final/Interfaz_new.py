@@ -8,6 +8,7 @@ from presentation.menus.luminance_menu import LuminanceMenu
 from presentation.menus.convolution_menu import ConvolutionMenu
 from presentation.menus.morphology_menu import MorphologyMenu
 from presentation.menus.segmentation_menu import SegmentationMenu
+from presentation.menus.descriptor_menu import DescriptorMenu
 
 # Configuración de colores modernos
 COLORS = {
@@ -63,6 +64,7 @@ class ModernApplication:
         self.menu_convolution = ConvolutionMenu(self.frame_sidebar, self.display_system)
         self.menu_morphology = MorphologyMenu(self.frame_sidebar, self.display_system)
         self.menu_segmentation = SegmentationMenu(self.frame_sidebar, self.display_system)
+        self.menu_descriptors = DescriptorMenu(self.frame_sidebar, self.display_system)
     
     def crear_sidebar(self):
         """Crea el sidebar con botones de menú"""
@@ -103,6 +105,11 @@ class ModernApplication:
         self.btn_segmentation = self.crear_boton_menu(
             "✂️ Menu Segmentación",
             lambda: self.cambiar_menu(self.menu_segmentation)
+        )
+        
+        self.btn_descriptors = self.crear_boton_menu(
+            "📐 Menu Descriptores",
+            lambda: self.cambiar_menu(self.menu_descriptors)
         )
         
         # Separador

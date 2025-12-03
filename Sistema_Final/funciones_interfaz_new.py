@@ -17,6 +17,7 @@ from business.processors.color_space_processor import ColorSpaceProcessor
 from business.processors.convolution_processor import ConvolutionProcessor
 from business.processors.morphology_processor import MorphologyProcessor
 from business.processors.segmentation_processor import SegmentationProcessor
+from business.processors.descriptor_processor import DescriptorProcessor
 
 # Business Layer - Services
 import business.services.pixel_arithmetic_service as pixel_arithmetic
@@ -32,6 +33,7 @@ color_processor = ColorSpaceProcessor(image_manager)
 convolution_processor = ConvolutionProcessor(image_manager)
 morphology_processor = MorphologyProcessor(image_manager)
 segmentation_processor = SegmentationProcessor(image_manager)
+descriptor_processor = DescriptorProcessor(image_manager)
 
 
 # -------------------------------
@@ -168,6 +170,44 @@ def if_lighter(image_manager_ref, lbl_resultado):
 
 def if_darker(image_manager_ref, lbl_resultado):
     pixel_arithmetic.if_darker(image_manager, lbl_resultado)
+
+
+# -------------------------------
+# Descriptor Processing Functions
+# -------------------------------
+def analizar_descriptores(min_area=50.0):
+    """Analiza descriptores de forma"""
+    return descriptor_processor.analizar_descriptores(min_area)
+
+def set_descriptor_calibration(pixels_per_unit, unit_name):
+    """Establece calibración para descriptores"""
+    descriptor_processor.set_calibration(pixels_per_unit, unit_name)
+
+def set_descriptor_epsilon(factor):
+    """Establece factor epsilon para aproximación poligonal"""
+    descriptor_processor.set_polygon_epsilon(factor)
+
+def toggle_descriptor_layer(layer_name, enabled):
+    """Activa/desactiva capa de visualización"""
+    descriptor_processor.toggle_layer(layer_name, enabled)
+
+def generar_visualizacion_descriptores(label_widget, show_ids=False):
+    """Genera visualización con capas activas"""
+    descriptor_processor.generar_visualizacion(label_widget, show_ids)
+
+def get_descriptor_projections():
+    """Obtiene proyecciones X e Y"""
+    if descriptor_processor.processor.binary is None:
+        return None, None
+    return descriptor_processor.processor.calculate_projections(descriptor_processor.processor.binary)
+
+def get_descriptor_signature_plot(obj_index=0):
+    """Obtiene imagen del gráfico de signatura"""
+    return descriptor_processor.processor.get_signature_plot_image(obj_index)
+
+def get_descriptor_curvature_plot(obj_index=0):
+    """Obtiene imagen del gráfico de curvatura"""
+    return descriptor_processor.processor.get_curvature_plot_image(obj_index)
 
 
 # -------------------------------

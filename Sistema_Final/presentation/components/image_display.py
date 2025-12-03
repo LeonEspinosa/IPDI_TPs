@@ -40,6 +40,19 @@ class DynamicImageDisplay:
         self.lbl_processed_single = ctk.CTkLabel(frame_proc, text="")
         self.lbl_processed_single.pack(pady=10, fill="both", expand=True)
         
+        # Panel de Datos (Inferior)
+        frame_single_bottom = ctk.CTkFrame(self.frame_single, fg_color="transparent")
+        frame_single_bottom.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        
+        ctk.CTkLabel(frame_single_bottom, text="📊 Datos / Métricas", font=("Arial", 12, "bold")).pack(anchor="w", padx=5)
+        
+        self.lbl_data_single = ctk.CTkLabel(frame_single_bottom, text="", 
+                                           anchor="nw", justify="left",
+                                           font=("Consolas", 11),
+                                           fg_color=("gray90", "gray20"),
+                                           corner_radius=6)
+        self.lbl_data_single.pack(fill="both", expand=True, padx=5, pady=5)
+        
         # Frame para modo dual (3 paneles)
         self.frame_dual = ctk.CTkFrame(self.parent_frame, fg_color="transparent")
         
@@ -92,7 +105,8 @@ class DynamicImageDisplay:
         if self.current_mode == "single":
             return {
                 "original": self.lbl_original_single,
-                "processed": self.lbl_processed_single
+                "processed": self.lbl_processed_single,
+                "data": self.lbl_data_single
             }
         elif self.current_mode == "dual":
             return {

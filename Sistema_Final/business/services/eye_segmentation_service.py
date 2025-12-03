@@ -1,7 +1,6 @@
 import imageio
 import numpy as np
 import matplotlib.pyplot as plt
-import funciones_interfaz as fi
 from PIL import Image
 
 
